@@ -7,6 +7,17 @@
 # own host_vars lookup (keyed by inventory_hostname) never matches it.
 container_runtime: docker
 
+# sysctl_ip_forwarding enables IPv4/IPv6 packet forwarding, which container
+# networking needs. Hosts that route nothing (e.g. DHCP servers with
+# container_runtime: none) set it false in host_vars so they do not forward.
+sysctl_ip_forwarding: true
+
+# reboot_on_calendar holds a systemd OnCalendar= expression (e.g.
+# "*-*-* 02:10"). Empty reboots 60 s after the run that needed it; a value
+# defers that reboot to the next matching time, so hosts that must not all go
+# down together (e.g. the DHCP servers) can be given staggered windows.
+reboot_on_calendar: ""
+
 # DNS server hosts (dns-01, dns-02, ...) get special handling in several
 # roles: cache-only pacman configuration (packages role, #224) and a static
 # resolver instead of systemd-resolved (network role). Defined here as a

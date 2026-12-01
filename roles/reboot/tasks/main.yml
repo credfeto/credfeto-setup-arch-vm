@@ -46,5 +46,35 @@
 - name: Schedule reboot 60 s after Ansible run when kernel, boot config or audit rules changed
   ansible.builtin.command:
     cmd: systemd-run --on-active=60 systemctl reboot
-  when: reboot_needed | bool
+  when:
+    - reboot_needed | bool
+    - reboot_on_calendar | default('') | trim | length == 0
+  changed_when: true
+
+# A fixed unit name caps pending calendar reboots at one: every run that finds
+# a reboot still needed would otherwise queue another transient timer, and
+# systemd-run refuses a second unit with the same name anyway.
+- name: Check for a pending reboot window timer
+  ansible.builtin.command:
+    cmd: systemctl is-active ansible-reboot-window.timer  # noqa: command-instead-of-module - read-only probe
+  register: reboot_window_timer_state
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - reboot_needed | bool
+    - reboot_on_calendar | default('') | trim | length > 0
+
+- name: Schedule reboot in the host's reboot window when kernel, boot config or audit rules changed
+  ansible.builtin.command:
+    argv:
+      - systemd-run
+      - --unit=ansible-reboot-window
+      - --on-calendar={{ reboot_on_calendar | trim }}
+      - systemctl
+      - reboot
+  when:
+    - reboot_needed | bool
+    - reboot_on_calendar | default('') | trim | length > 0
+    - reboot_window_timer_state.stdout | trim != "active"
   changed_when: true
