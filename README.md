@@ -10,6 +10,7 @@ Sets up an Arch Linux VM with Docker, Git, and supporting tooling. The `install`
 - **AppArmor**: enforces the upstream `sshd` profile and installs a custom `fail2ban-server` profile, in complain mode until it has been observed on the test VM (see [AppArmor profile for fail2ban](#apparmor-profile-for-fail2ban))
 - **sysctl hardening**: network, kernel, and filesystem protections, including persistent IPv4/IPv6 forwarding
 - **Core dump disabling**: via sysctl and systemd
+- **systemd service sandboxing**: the cleanup timers' services are sandboxed, and sshd, Docker, firewalld, auditd and Telegraf each get a `hardening.conf` drop-in with the directives they can run under (see `LYNIS.md` BOOT-5264 for what stays exposed and why)
 - **Kernel module blacklisting**: unused/dangerous protocols and filesystems
 - **`/tmp` as noexec tmpfs**: prevents code execution from `/tmp`
 - **pkgstats**: weekly anonymous package statistics submission

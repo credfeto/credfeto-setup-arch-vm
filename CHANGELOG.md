@@ -17,6 +17,9 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Restore DefaultLimitCORE=0 systemd drop-in so services cannot write core dumps
 - Docker: default container core-dump limit of 0 via daemon.json default-ulimits
 - Confine fail2ban-server with a custom AppArmor profile, complain mode by default (#252)
+- Sandbox the paccache and docker cleanup services with systemd hardening directives (#232)
+- Add low-risk systemd sandboxing drop-ins for sshd, docker, firewalld, auditd and telegraf (#232)
+- Record in LYNIS.md why ansible-pull stays unsandboxed and what hardening stays exposed (#232)
 ### Added
 - Central logging: journal_upload role forwards the journal to VictoriaLogs on monitoring (#234)
 - Docker: enable IPv6 on the default bridge and on new bridge networks
