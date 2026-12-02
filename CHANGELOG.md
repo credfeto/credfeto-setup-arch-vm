@@ -89,6 +89,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - pacman.conf.d drop-in directories for options and repositories, set via host_vars
 - dhcp-01..06 host_vars: no containers, IP forwarding off, staggered reboot windows (#296)
 ### Fixed
+- Firewall: no masquerade on hosts without forwarding or containers, so forwarding stays off - #300
 - systemd-journal-upload retries for ever instead of staying failed after start-limit-hit
 - systemd-resolved serves stale cached answers for up to 1 hour when no upstream answers
 - ansible-pull resets its checkout to origin/main before each run, so local changes can't wedge it
