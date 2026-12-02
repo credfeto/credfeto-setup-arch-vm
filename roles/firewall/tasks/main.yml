@@ -17,8 +17,33 @@
     handler_retry_pending: [Restart firewalld]
   when: firewall_legacy_dropin is changed  # noqa: no-handler - marker must precede the handler
 
-# daemon_reload so that a start below no longer applies a just-removed
-# drop-in.
+- name: Create firewalld.service drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/firewalld.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install firewalld hardening drop-in
+  ansible.builtin.copy:
+    src: hardening.conf
+    dest: /etc/systemd/system/firewalld.service.d/hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: firewall_hardening_dropin
+  notify: Restart firewalld
+
+- name: Record Restart firewalld as pending
+  ansible.builtin.include_role:
+    name: handler_retry
+    tasks_from: pending
+  vars:
+    handler_retry_pending: [Restart firewalld]
+  when: firewall_hardening_dropin is changed  # noqa: no-handler - marker must precede the handler
+
+# daemon_reload so that a start below already applies the current drop-ins.
 - name: Enable firewalld
   ansible.builtin.systemd:
     name: firewalld
