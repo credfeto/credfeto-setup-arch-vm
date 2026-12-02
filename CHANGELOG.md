@@ -84,6 +84,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Install and start qemu-guest-agent so Proxmox can connect to each VM (#267)
 - Support container_runtime: none, with per-host overrides via host_vars/ (#236)
 - pacman.conf.d drop-in directories for options and repositories, set via host_vars
+- dhcp-01..06 host_vars: no containers, IP forwarding off, staggered reboot windows (#296)
 ### Fixed
 - systemd-journal-upload retries for ever instead of staying failed after start-limit-hit
 - systemd-resolved serves stale cached answers for up to 1 hour when no upstream answers

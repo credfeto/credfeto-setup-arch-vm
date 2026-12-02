@@ -132,21 +132,21 @@
 - name: Set net.ipv4.ip_forward
   ansible.posix.sysctl:
     name: net.ipv4.ip_forward
-    value: "1"
+    value: "{{ '1' if sysctl_ip_forwarding | bool else '0' }}"
     sysctl_file: /etc/sysctl.d/10-net.ipv4.ip_forward.conf
     reload: true
 
 - name: Set net.ipv6.conf.all.forwarding
   ansible.posix.sysctl:
     name: net.ipv6.conf.all.forwarding
-    value: "1"
+    value: "{{ '1' if sysctl_ip_forwarding | bool else '0' }}"
     sysctl_file: /etc/sysctl.d/10-net.ipv6.conf.all.forwarding.conf
     reload: true
 
 - name: Set net.ipv6.conf.default.forwarding
   ansible.posix.sysctl:
     name: net.ipv6.conf.default.forwarding
-    value: "1"
+    value: "{{ '1' if sysctl_ip_forwarding | bool else '0' }}"
     sysctl_file: /etc/sysctl.d/10-net.ipv6.conf.default.forwarding.conf
     reload: true
 
@@ -247,7 +247,9 @@
 # are silently ignored - confirmed live fleet-wide (dns-01/02/03/proxy.lan)
 # as the root cause of a total IPv6 egress outage. "2" is the standard fix:
 # accept Router Advertisements even when forwarding is enabled, so both
-# behaviours hold at once.
+# behaviours hold at once. sysctl_ip_forwarding can turn forwarding off for
+# hosts that route nothing (e.g. DHCP servers); accept_ra=2 keeps RAs working
+# either way, so it stays unconditional.
 - name: Set net.ipv6.conf.all.accept_ra
   ansible.posix.sysctl:
     name: net.ipv6.conf.all.accept_ra
