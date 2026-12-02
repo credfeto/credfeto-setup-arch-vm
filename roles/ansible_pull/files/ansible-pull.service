@@ -4,6 +4,10 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+# No sandboxing directives: the playbook runs through sudo and configures the
+# whole host, including remounting /proc and writing /home/autoupdate. Every
+# seccomp-based directive implies NoNewPrivileges for a non-root User=, which
+# breaks sudo, and any mount namespace would hide the playbook's mounts.
 Type=oneshot
 User=autoupdate
 # Discard anything in the checkout that is not on origin/main first, so a
