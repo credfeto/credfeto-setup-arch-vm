@@ -103,13 +103,43 @@
   when: audit_auditd_conf is changed and audit_auditd_active.rc == 0
   changed_when: true
 
+- name: Create auditd.service drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/auditd.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# auditd refuses a manual restart, so a running auditd picks this up at the
+# next reboot.
+- name: Install auditd hardening drop-in
+  ansible.builtin.copy:
+    src: hardening.conf
+    dest: /etc/systemd/system/auditd.service.d/hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: audit_install_hardening_drop_in
+  notify: Reload systemd
+
+- name: Record Reload systemd as pending
+  ansible.builtin.include_role:
+    name: handler_retry
+    tasks_from: pending
+  vars:
+    handler_retry_pending: [Reload systemd]
+  when: audit_install_hardening_drop_in is changed  # noqa: no-handler - marker must precede the handler
+
 # This role is the only one that starts auditd: a start in an earlier role
 # would load the old rules before the ones above are written, and with -e 2
-# only a reboot could then apply them.
+# only a reboot could then apply them. daemon_reload so an auditd first
+# started below already runs with the hardening drop-in.
 - name: Enable auditd service
   ansible.builtin.systemd:
     name: auditd
     enabled: true
+    daemon_reload: true
 
 # Separate from enabling so that changed here means auditd was actually
 # started and so loaded the current rules; the reboot role relies on this to
