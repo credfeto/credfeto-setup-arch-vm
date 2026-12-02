@@ -46,6 +46,38 @@
     handler_retry_pending: [Reload systemd, Restart docker]
   when: docker_remove_legacy_docker_systemd_security_drop_in is changed  # noqa: no-handler - marker must precede the handler
 
+- name: Create docker.service drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: container_runtime == 'docker'
+
+# Before the daemon_reload below, so a docker first started in this run
+# already runs with it.
+- name: Install docker hardening drop-in
+  ansible.builtin.copy:
+    src: hardening.conf
+    dest: /etc/systemd/system/docker.service.d/hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: docker_install_hardening_drop_in
+  notify:
+    - Reload systemd
+    - Restart docker
+  when: container_runtime == 'docker'
+
+- name: Record Reload systemd and Restart docker as pending
+  ansible.builtin.include_role:
+    name: handler_retry
+    tasks_from: pending
+  vars:
+    handler_retry_pending: [Reload systemd, Restart docker]
+  when: docker_install_hardening_drop_in is changed  # noqa: no-handler - marker must precede the handler
+
 - name: Enable and start docker.socket
   ansible.builtin.systemd:
     name: docker.socket
