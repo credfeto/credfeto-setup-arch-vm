@@ -170,11 +170,14 @@
     handler_retry_pending: [Reload firewalld]
   when: firewall_ssh_fe80 is changed  # noqa: no-handler - marker must precede the handler
 
-- name: Enable masquerade permanently
+# Masquerade makes firewalld switch IPv4 forwarding on when it starts, so it is
+# only enabled where forwarding is wanted or a container runtime needs it, and
+# removed elsewhere (hosts with sysctl_ip_forwarding false and no runtime).
+- name: Set masquerade on the public zone permanently
   ansible.posix.firewalld:
     masquerade: true
     permanent: true
-    state: enabled
+    state: "{{ 'enabled' if (sysctl_ip_forwarding | bool) or container_runtime != 'none' else 'disabled' }}"
   register: firewall_masquerade
   notify: Reload firewalld
 
