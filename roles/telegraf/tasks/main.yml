@@ -56,6 +56,26 @@
     handler_retry_pending: [Reload systemd, Restart telegraf]
   when: telegraf_install_http1_drop_in is changed  # noqa: no-handler - marker must precede the handler
 
+- name: Install telegraf hardening drop-in
+  ansible.builtin.copy:
+    src: hardening.conf
+    dest: /etc/systemd/system/telegraf.service.d/hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: telegraf_install_hardening_drop_in
+  notify:
+    - Reload systemd
+    - Restart telegraf
+
+- name: Record Reload systemd and Restart telegraf as pending
+  ansible.builtin.include_role:
+    name: handler_retry
+    tasks_from: pending
+  vars:
+    handler_retry_pending: [Reload systemd, Restart telegraf]
+  when: telegraf_install_hardening_drop_in is changed  # noqa: no-handler - marker must precede the handler
+
 # The telegraf system user/group is created by the package above, so this
 # must run after the install task. Only needed when container_runtime is
 # docker: telegraf.conf's [[inputs.docker]] block (see telegraf.conf.j2) is
@@ -69,8 +89,8 @@
   when: container_runtime == 'docker'
 
 # daemon_reload so a telegraf first started below already runs with the
-# HTTP/1.1 drop-in: the Restart telegraf handler skips a telegraf started in
-# this run.
+# HTTP/1.1 and hardening drop-ins: the Restart telegraf handler skips a
+# telegraf started in this run.
 - name: Enable telegraf service
   ansible.builtin.systemd:
     name: telegraf
