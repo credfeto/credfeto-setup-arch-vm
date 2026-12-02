@@ -1,0 +1,18 @@
+[Unit]
+Description=Restart telegraf when its metric writes keep failing
+After=telegraf.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/telegraf-write-watchdog
+StateDirectory=telegraf-write-watchdog
+StateDirectoryMode=0700
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictRealtime=true
+RestrictSUIDSGID=true

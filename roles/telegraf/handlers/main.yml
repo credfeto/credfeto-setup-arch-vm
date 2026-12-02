@@ -48,3 +48,48 @@
     state: absent
   listen: Restart telegraf
   when: telegraf_handler_config_check.rc == 0
+
+# A start in this run already used the current timer unit, so only a timer
+# that was running before the run needs restarting.
+# telegraf_write_watchdog_timer_started is undefined when a task failed before
+# Start telegraf-write-watchdog timer and force_handlers runs this anyway;
+# restart then, as the start never happened. A skipped unit check verified
+# nothing, so it never allows a restart.
+- name: Restart telegraf-write-watchdog timer
+  ansible.builtin.systemd:
+    name: telegraf-write-watchdog.timer
+    state: restarted
+    daemon_reload: true
+  when:
+    - telegraf_unit_check is defined
+    - telegraf_unit_check is not skipped
+    - telegraf_unit_check.rc == 0
+    - telegraf_write_watchdog_timer_started is not defined or telegraf_write_watchdog_timer_started is not changed
+
+# Timer units have no process to fork; is-active on the timer shows it is
+# really armed after the restart.
+- name: Check telegraf-write-watchdog timer is running after restarting it
+  ansible.builtin.command:
+    cmd: systemctl is-active --quiet telegraf-write-watchdog.timer  # noqa: command-instead-of-module - read-only probe
+  register: telegraf_write_watchdog_timer_state
+  changed_when: false
+  until: telegraf_write_watchdog_timer_state.rc == 0
+  retries: 10
+  delay: 1
+  listen: Restart telegraf-write-watchdog timer
+  # Same condition as the restart: only check after a restart it made.
+  when:
+    - telegraf_unit_check is defined
+    - telegraf_unit_check is not skipped
+    - telegraf_unit_check.rc == 0
+    - telegraf_write_watchdog_timer_started is not defined or telegraf_write_watchdog_timer_started is not changed
+
+- name: Clear pending marker for Restart telegraf-write-watchdog timer
+  ansible.builtin.file:
+    path: "{{ handler_retry_dir }}/Restart telegraf-write-watchdog timer"
+    state: absent
+  listen: Restart telegraf-write-watchdog timer
+  when:
+    - telegraf_unit_check is defined
+    - telegraf_unit_check is not skipped
+    - telegraf_unit_check.rc == 0

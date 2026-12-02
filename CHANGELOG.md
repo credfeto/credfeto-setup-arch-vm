@@ -163,6 +163,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Made sysctl kexec_load_disabled and networkctl reload tasks idempotent (#243)
 - SSH: AuthorizedKeysCommand retries and caches the last good keys during reloads (#254)
 - Restore daily logrotate configuration (14 rotations) and enable logrotate.timer
+- telegraf: use HTTP/1.1 and a write watchdog so metrics resume after a firewall reboot (#295)
 ### Changed
 - Every host except the Linux package caches takes packages only from the internal cache
 - Audit records also go to the systemd journal, so journal_upload forwards them
