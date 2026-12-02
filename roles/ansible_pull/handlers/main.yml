@@ -19,6 +19,7 @@
     - ansible_pull_unit_check is not defined or ansible_pull_unit_check is skipped or ansible_pull_unit_check.rc == 0
     - services_unit_check is not defined or services_unit_check is skipped or services_unit_check.rc == 0
     - podman_unit_check is not defined or podman_unit_check is skipped or podman_unit_check.rc == 0
+    - telegraf_unit_check is not defined or telegraf_unit_check is skipped or telegraf_unit_check.rc == 0
 
 # A start in this run already used the current timer unit, so only a timer
 # that was running before the run needs restarting. ansible_pull_timer_started

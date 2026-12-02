@@ -24,6 +24,38 @@
     handler_retry_pending: [Restart telegraf]
   when: telegraf_deploy_telegraf_configuration is changed  # noqa: no-handler - marker must precede the handler
 
+- name: Create telegraf.service drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/telegraf.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Makes telegraf write over HTTP/1.1, so a write that times out on a
+# connection a firewall reboot killed closes it and the next write dials a
+# fresh one, instead of failing on the dead HTTP/2 connection for 15+ minutes
+# (#295).
+- name: Install telegraf HTTP/1.1 drop-in
+  ansible.builtin.copy:
+    src: 10-http1.conf
+    dest: /etc/systemd/system/telegraf.service.d/10-http1.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: telegraf_install_http1_drop_in
+  notify:
+    - Reload systemd
+    - Restart telegraf
+
+- name: Record Reload systemd and Restart telegraf as pending
+  ansible.builtin.include_role:
+    name: handler_retry
+    tasks_from: pending
+  vars:
+    handler_retry_pending: [Reload systemd, Restart telegraf]
+  when: telegraf_install_http1_drop_in is changed  # noqa: no-handler - marker must precede the handler
+
 # The telegraf system user/group is created by the package above, so this
 # must run after the install task. Only needed when container_runtime is
 # docker: telegraf.conf's [[inputs.docker]] block (see telegraf.conf.j2) is
@@ -36,10 +68,14 @@
     append: true
   when: container_runtime == 'docker'
 
+# daemon_reload so a telegraf first started below already runs with the
+# HTTP/1.1 drop-in: the Restart telegraf handler skips a telegraf started in
+# this run.
 - name: Enable telegraf service
   ansible.builtin.systemd:
     name: telegraf
     enabled: true
+    daemon_reload: true
 
 # Separate from enabling so that changed here means telegraf was actually
 # started, which the Restart telegraf handler relies on to skip a second
@@ -49,3 +85,102 @@
     name: telegraf
     state: started
   register: telegraf_started
+
+# Safety net for #295: a timer restarts telegraf when its writes have been
+# failing for most of the last 5 minutes. The script is installed before the
+# unit that runs it, so the unit never starts with the script missing.
+- name: Create /usr/local/libexec for telegraf-write-watchdog
+  ansible.builtin.file:
+    path: /usr/local/libexec
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install telegraf-write-watchdog script
+  ansible.builtin.copy:
+    src: telegraf-write-watchdog
+    dest: /usr/local/libexec/telegraf-write-watchdog
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install telegraf-write-watchdog.service unit
+  ansible.builtin.copy:
+    src: telegraf-write-watchdog.service
+    dest: /etc/systemd/system/telegraf-write-watchdog.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: telegraf_install_write_watchdog_service_unit
+  notify: Reload systemd
+
+- name: Record Reload systemd as pending
+  ansible.builtin.include_role:
+    name: handler_retry
+    tasks_from: pending
+  vars:
+    handler_retry_pending: [Reload systemd]
+  when: telegraf_install_write_watchdog_service_unit is changed  # noqa: no-handler - marker must precede the handler
+
+# A running timer keeps the schedule it was started with, so a changed timer
+# unit restarts it.
+- name: Install telegraf-write-watchdog.timer unit
+  ansible.builtin.copy:
+    src: telegraf-write-watchdog.timer
+    dest: /etc/systemd/system/telegraf-write-watchdog.timer
+    owner: root
+    group: root
+    mode: "0644"
+  register: telegraf_install_write_watchdog_timer_unit
+  notify: Restart telegraf-write-watchdog timer
+
+- name: Record Restart telegraf-write-watchdog timer as pending
+  ansible.builtin.include_role:
+    name: handler_retry
+    tasks_from: pending
+  vars:
+    handler_retry_pending: [Restart telegraf-write-watchdog timer]
+  when: telegraf_install_write_watchdog_timer_unit is changed  # noqa: no-handler - marker must precede the handler
+
+# Verify both units before anything enables, starts or restarts the timer.
+# failed_when: false so the result is always registered and the handlers can
+# check it under force_handlers. Only a change or a pending marker leads to a
+# reload or restart, so unchanged units with nothing pending are not checked
+# again.
+- name: Check telegraf-write-watchdog units
+  ansible.builtin.command:
+    cmd: >-
+      systemd-analyze verify --man=no
+      /etc/systemd/system/telegraf-write-watchdog.service
+      /etc/systemd/system/telegraf-write-watchdog.timer
+  register: telegraf_unit_check
+  changed_when: false
+  failed_when: false
+  when: >-  # noqa: no-handler - the check must run before the handlers it guards
+    telegraf_install_write_watchdog_service_unit is changed
+    or telegraf_install_write_watchdog_timer_unit is changed
+    or 'Reload systemd' in handler_retry_pending_handlers
+    or 'Restart telegraf-write-watchdog timer' in handler_retry_pending_handlers
+
+- name: Fail when the telegraf-write-watchdog units are invalid
+  ansible.builtin.fail:
+    msg: >-
+      telegraf-write-watchdog unit check failed: {{ telegraf_unit_check.stdout }}
+      {{ telegraf_unit_check.stderr }} {{ telegraf_unit_check.msg | default('') }}
+  when: telegraf_unit_check is not skipped and telegraf_unit_check.rc != 0
+
+- name: Enable telegraf-write-watchdog timer
+  ansible.builtin.systemd:
+    name: telegraf-write-watchdog.timer
+    enabled: true
+    daemon_reload: true
+
+# Separate from enabling so that changed here means the timer was actually
+# started, which the Restart telegraf-write-watchdog timer handler relies on
+# to skip a second start in the same run.
+- name: Start telegraf-write-watchdog timer
+  ansible.builtin.systemd:
+    name: telegraf-write-watchdog.timer
+    state: started
+  register: telegraf_write_watchdog_timer_started

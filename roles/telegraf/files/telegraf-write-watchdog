@@ -1,0 +1,42 @@
+#!/bin/sh
+# Managed by Ansible (roles/telegraf).
+# Safety net for #295: restart telegraf when its outputs have failed to write
+# for most of the last 5 minutes, as a restart opens a fresh connection.
+# Rate-limited, so it does not restart-loop while the monitoring server itself
+# is down (a restart cannot help then).
+set -eu
+
+failure_threshold=10
+min_active_seconds=300
+min_restart_interval_seconds=900
+state_dir=${STATE_DIRECTORY:-/var/lib/telegraf-write-watchdog}
+state_file="${state_dir}/last-restart"
+
+systemctl is-active --quiet telegraf || exit 0
+
+failures=$(journalctl -u telegraf --since -5min -o cat --no-pager | grep -c 'could not write any address' || true)
+[ "${failures:-0}" -ge "$failure_threshold" ] || exit 0
+
+now=$(date +%s)
+
+# A telegraf (re)started less than 5 minutes ago has not had the chance to
+# recover yet; its failures may predate the start.
+active_since=$(systemctl show --timestamp=unix -p ActiveEnterTimestamp --value telegraf)
+active_since=${active_since#@}
+case "$active_since" in
+  '' | *[!0-9]*) exit 0 ;;
+esac
+[ $((now - active_since)) -gt "$min_active_seconds" ] || exit 0
+
+if [ -r "$state_file" ]; then
+  last_restart=$(cat "$state_file")
+  case "$last_restart" in
+    '' | *[!0-9]*) last_restart=0 ;;
+  esac
+  [ $((now - last_restart)) -gt "$min_restart_interval_seconds" ] || exit 0
+fi
+
+mkdir -p "$state_dir"
+printf '%s\n' "$now" >"$state_file"
+systemctl restart telegraf
+echo "telegraf-write-watchdog: restarted telegraf after ${failures} failed writes"
