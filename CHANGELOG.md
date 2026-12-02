@@ -17,6 +17,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Restore DefaultLimitCORE=0 systemd drop-in so services cannot write core dumps
 - Docker: default container core-dump limit of 0 via daemon.json default-ulimits
 - Confine fail2ban-server with a custom AppArmor profile, complain mode by default (#252)
+- Harden systemd services with sandboxing drop-ins (systemd-analyze security) (#232)
 ### Added
 - Central logging: journal_upload role forwards the journal to VictoriaLogs on monitoring (#234)
 - Docker: enable IPv6 on the default bridge and on new bridge networks
