@@ -1,15 +1,9 @@
 development.lan
-dhcp-01.lan
 dhcp-01.servers.lan
-dhcp-02.lan
 dhcp-02.servers.lan
-dhcp-03.lan
 dhcp-03.servers.lan
-dhcp-04.lan
 dhcp-04.servers.lan
-dhcp-05.lan
 dhcp-05.servers.lan
-dhcp-06.lan
 dhcp-06.servers.lan
 proxy-01.lan
 proxy-02.lan
