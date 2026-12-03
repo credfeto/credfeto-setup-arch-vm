@@ -189,6 +189,79 @@
     handler_retry_pending: [Reload firewalld]
   when: firewall_masquerade is changed  # noqa: no-handler - marker must precede the handler
 
+# Docker leftovers on hosts that no longer run Docker: removing the package
+# leaves its firewalld policy (docker-forwarding, target ACCEPT), the docker
+# zone and its own nftables tables behind.
+- name: Check for a leftover docker-forwarding firewalld policy
+  ansible.builtin.command:
+    cmd: firewall-cmd --permanent --info-policy=docker-forwarding
+  register: firewall_docker_policy_check
+  changed_when: false
+  failed_when: false
+  when: container_runtime != 'docker'
+
+- name: Remove the leftover docker-forwarding firewalld policy
+  ansible.builtin.command:
+    cmd: firewall-cmd --permanent --delete-policy=docker-forwarding
+  register: firewall_docker_policy_removed
+  changed_when: true
+  notify: Reload firewalld
+  when: container_runtime != 'docker' and firewall_docker_policy_check.rc == 0
+
+- name: Record Reload firewalld as pending
+  ansible.builtin.include_role:
+    name: handler_retry
+    tasks_from: pending
+  vars:
+    handler_retry_pending: [Reload firewalld]
+  when: firewall_docker_policy_removed is changed  # noqa: no-handler - marker must precede the handler
+
+- name: Check for a leftover docker firewalld zone
+  ansible.builtin.command:
+    cmd: firewall-cmd --permanent --info-zone=docker
+  register: firewall_docker_zone_leftover_check
+  changed_when: false
+  failed_when: false
+  when: container_runtime != 'docker'
+
+- name: Remove the leftover docker firewalld zone
+  ansible.builtin.command:
+    cmd: firewall-cmd --permanent --delete-zone=docker
+  register: firewall_docker_zone_removed
+  changed_when: true
+  notify: Reload firewalld
+  when: container_runtime != 'docker' and firewall_docker_zone_leftover_check.rc == 0
+
+- name: Record Reload firewalld as pending
+  ansible.builtin.include_role:
+    name: handler_retry
+    tasks_from: pending
+  vars:
+    handler_retry_pending: [Reload firewalld]
+  when: firewall_docker_zone_removed is changed  # noqa: no-handler - marker must precede the handler
+
+# Docker's own nftables tables (outside firewalld) survive the package removal
+# until a reboot; delete them so no Docker rule lingers in the ruleset.
+- name: Check for leftover Docker nftables tables
+  ansible.builtin.command:
+    cmd: "nft list table {{ item }} docker-bridges"
+  register: firewall_docker_nft_tables
+  changed_when: false
+  failed_when: false
+  loop: [ip, ip6]
+  when: container_runtime != 'docker'
+
+- name: Remove leftover Docker nftables tables
+  ansible.builtin.command:
+    cmd: "nft delete table {{ item.item }} docker-bridges"
+  changed_when: true
+  loop: "{{ firewall_docker_nft_tables.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }} docker-bridges"
+  when:
+    - container_runtime != 'docker'
+    - item.rc is defined and item.rc == 0
+
 # Docker zone: only needed when container_runtime is docker.
 # Docker uses the nftables backend and does not register a firewalld zone.
 - name: Check if docker firewalld zone exists

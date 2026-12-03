@@ -25,6 +25,23 @@
     reload: true
   when: container_runtime == 'podman'
 
+# With no container runtime nothing needs unprivileged user namespaces, so
+# the same drop-in turns them off (and overwrites a value of 1 left by an
+# earlier podman run). Docker hosts only lose a stale podman drop-in.
+- name: Disable kernel.unprivileged_userns_clone when no container runtime
+  ansible.posix.sysctl:
+    name: kernel.unprivileged_userns_clone
+    value: "0"
+    sysctl_file: /etc/sysctl.d/10-kernel.unprivileged_userns_clone.conf
+    reload: true
+  when: container_runtime == 'none'
+
+- name: Remove the Podman user namespace drop-in on Docker hosts
+  ansible.builtin.file:
+    path: /etc/sysctl.d/10-kernel.unprivileged_userns_clone.conf
+    state: absent
+  when: container_runtime == 'docker'
+
 - name: Deploy Podman security audit script
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/scripts/podman-security-audit.sh"
