@@ -384,3 +384,57 @@
     name: firewire_core
     state: absent
   when: "'firewire_core' in kernel_modules_loaded"
+
+# ---------------------------------------------------------------------------
+# Container-only modules on hosts with no container runtime
+# ---------------------------------------------------------------------------
+# overlay (image layers), br_netfilter (bridge filtering) and veth (container
+# network pairs) are only used by Docker and Podman. Hosts with
+# container_runtime none blacklist them; other hosts drop the blacklist so a
+# runtime change back works without a manual step.
+
+- name: Blacklist container-only modules (overlay, br_netfilter, veth)
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/blacklist-container-modules.conf
+    content: |
+      # No container runtime on this host (container_runtime: none)
+      blacklist overlay
+      install overlay /bin/false
+      blacklist br_netfilter
+      install br_netfilter /bin/false
+      blacklist veth
+      install veth /bin/false
+    owner: root
+    group: root
+    mode: "0644"
+  when: container_runtime == 'none'
+
+- name: Unload br_netfilter if currently loaded
+  community.general.modprobe:
+    name: br_netfilter
+    state: absent
+  when:
+    - container_runtime == 'none'
+    - "'br_netfilter' in kernel_modules_loaded"
+
+- name: Unload veth if currently loaded
+  community.general.modprobe:
+    name: veth
+    state: absent
+  when:
+    - container_runtime == 'none'
+    - "'veth' in kernel_modules_loaded"
+
+- name: Unload overlay if currently loaded
+  community.general.modprobe:
+    name: overlay
+    state: absent
+  when:
+    - container_runtime == 'none'
+    - "'overlay' in kernel_modules_loaded"
+
+- name: Remove the container-module blacklist when a container runtime is used
+  ansible.builtin.file:
+    path: /etc/modprobe.d/blacklist-container-modules.conf
+    state: absent
+  when: container_runtime != 'none'

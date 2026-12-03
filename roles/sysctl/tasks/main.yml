@@ -264,10 +264,14 @@
     sysctl_file: /etc/sysctl.d/10-net.ipv6.conf.default.accept_ra.conf
     reload: true
 
+# br_netfilter and the bridge sysctl are only for container networking.
+# Hosts with container_runtime none get neither, and roles/kernel_modules
+# blacklists br_netfilter (with overlay and veth) on them.
 - name: Load br_netfilter module (required before bridge sysctl can be set)
   community.general.modprobe:
     name: br_netfilter
     state: present
+  when: container_runtime != 'none'
 
 - name: Persist br_netfilter module loading across reboots
   ansible.builtin.copy:
@@ -276,6 +280,7 @@
     owner: root
     group: root
     mode: "0644"
+  when: container_runtime != 'none'
 
 - name: Set net.bridge.bridge-nf-call-iptables
   ansible.posix.sysctl:
@@ -283,6 +288,18 @@
     value: "1"
     sysctl_file: /etc/sysctl.d/10-net.bridge.bridge-nf-call-iptables.conf
     reload: true
+  when: container_runtime != 'none'
+
+# The bridge sysctl file would make systemd-sysctl log an unknown key at
+# every boot once br_netfilter is blacklisted.
+- name: Remove br_netfilter loading and the bridge sysctl when no container runtime
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/modules-load.d/br_netfilter.conf
+    - /etc/sysctl.d/10-net.bridge.bridge-nf-call-iptables.conf
+  when: container_runtime == 'none'
 
 - name: Set net.ipv4.icmp_echo_ignore_all
   ansible.posix.sysctl:

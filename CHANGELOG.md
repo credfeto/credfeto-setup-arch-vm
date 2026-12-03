@@ -20,6 +20,8 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Sandbox the paccache and docker cleanup services with systemd hardening directives (#232)
 - Add low-risk systemd sandboxing drop-ins for sshd, docker, firewalld, auditd and telegraf (#232)
 - Record in LYNIS.md why ansible-pull stays unsandboxed and what hardening stays exposed (#232)
+- Runtime-none hosts: blacklist overlay/br_netfilter/veth, unprivileged userns off (#309)
+- Hosts without Docker drop its leftover firewalld policy and zone and docker-bridges nft tables
 ### Added
 - Central logging: journal_upload role forwards the journal to VictoriaLogs on monitoring (#234)
 - Docker: enable IPv6 on the default bridge and on new bridge networks
@@ -229,6 +231,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - LYNIS.md: record TIME-3185 (timesyncd recent-sync warning) as an expected false positive (#248)
 - Own /etc/pacman.conf as a Jinja template in the packages role (#227)
 - Documented why telegraf's host label is the full node name
+- br_netfilter and the bridge sysctl are only set up where a container runtime is used
 ### Deprecated
 ### Removed
 - users: stop adding markr's authorized keys from https://github.com/credfeto.keys
