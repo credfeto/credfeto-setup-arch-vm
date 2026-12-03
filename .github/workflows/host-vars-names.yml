@@ -1,0 +1,61 @@
+---
+name: "Host vars: file names"
+
+on:
+  pull_request:
+    paths:
+      - "host_vars/**"
+      - ".github/host-vars-hosts.txt"
+      - ".github/workflows/host-vars-names.yml"
+  push:
+    branches-ignore:
+      - master
+      - main
+      - develop
+      - "release/**"
+      - "hotfix/**"
+    paths:
+      - "host_vars/**"
+      - ".github/host-vars-hosts.txt"
+      - ".github/workflows/host-vars-names.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{github.workflow}}-${{github.ref}}
+  cancel-in-progress: true
+
+jobs:
+  host-vars-names:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: "Checkout source"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # site.yml loads host_vars/<full node name>.yml and ignores anything
+      # else, so a misnamed file (proxy.lan.yml) would never apply.
+      - name: "Check host_vars files match the host list"
+        run: |
+          list=.github/host-vars-hosts.txt
+          bad=0
+          for f in host_vars/*; do
+            [ -e "$f" ] || continue
+            name=$(basename "$f" .yml)
+            if ! printf '%s\n' "$name" | grep -Eq '^[a-z0-9-]+(\.[a-z0-9-]+)*\.lan$' || [ "$(basename "$f")" != "$name.yml" ]; then
+              echo "::error file=$f::host_vars files must be named <full host name>.yml, ending in .lan.yml"
+              bad=1
+            elif ! grep -Fqx "$name" "$list"; then
+              echo "::error file=$f::$name is not listed in $list"
+              bad=1
+            fi
+          done
+          while IFS= read -r host; do
+            [ -n "$host" ] || continue
+            if [ ! -f "host_vars/$host.yml" ]; then
+              echo "::error file=$list::$host is listed but host_vars/$host.yml does not exist"
+              bad=1
+            fi
+          done < "$list"
+          exit "$bad"

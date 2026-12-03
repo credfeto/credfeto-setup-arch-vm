@@ -88,6 +88,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Support container_runtime: none, with per-host overrides via host_vars/ (#236)
 - pacman.conf.d drop-in directories for options and repositories, set via host_vars
 - dhcp-01..06 host_vars: no containers, IP forwarding off, staggered reboot windows (#296)
+- CI check that host_vars files are full .lan names listed in .github/host-vars-hosts.txt
 ### Fixed
 - Firewall: no masquerade on hosts without forwarding or containers, so forwarding stays off - #300
 - systemd-journal-upload retries for ever instead of staying failed after start-limit-hit
@@ -169,6 +170,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Restore daily logrotate configuration (14 rotations) and enable logrotate.timer
 - telegraf: use HTTP/1.1 and a write watchdog so metrics resume after a firewall reboot (#295)
 - host_vars named by node (proxy-01/02) so the proxies get container_runtime none and no forwarding
+- site.yml logs the host_vars file it loaded and fails for dhcp/proxy hosts that have none
 ### Changed
 - Every host except the Linux package caches takes packages only from the internal cache
 - Audit records also go to the systemd journal, so journal_upload forwards them

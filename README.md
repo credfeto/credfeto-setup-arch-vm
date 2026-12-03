@@ -41,6 +41,18 @@ DNS=192.168.xxx.1
 IPv6PrivacyExtensions=yes
 ```
 
+## Per-host overrides (host_vars)
+
+`site.yml` loads `host_vars/<full node name>.yml` (for example `host_vars/proxy-01.lan.yml`) and logs which file it loaded, or `NONE`. Hosts are identified by their full name only: short names are not unique across VLANs, so there is no fallback to them. A host whose name matches `host_vars_required_pattern` in `group_vars/all.yml` (DHCP servers and proxies) fails the run when its file is missing, rather than silently getting the defaults.
+
+`.github/host-vars-hosts.txt` lists the full name of every host that has a file. CI fails when a `host_vars` file is not named `<full name>.yml` for a name in that list, or when a listed host has no file.
+
+To rename a host (for example to a per-VLAN zone name):
+
+1. Copy `host_vars/<old name>.yml` to `host_vars/<new name>.yml`, add the new name to `.github/host-vars-hosts.txt`, and merge.
+2. Rename the host, and check that its next ansible-pull logs `host_vars: <new name>.yml`.
+3. Delete the old file and its line in `.github/host-vars-hosts.txt`.
+
 ## pacman drop-ins
 
 `/etc/pacman.conf` is rendered whole from `roles/packages/templates/pacman.conf.j2` on every run, so edits on a host do not survive. Host-specific or temporary settings go in two drop-in directories that it includes:

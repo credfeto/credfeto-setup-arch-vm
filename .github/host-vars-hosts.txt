@@ -1,0 +1,9 @@
+development.lan
+dhcp-01.lan
+dhcp-02.lan
+dhcp-03.lan
+dhcp-04.lan
+dhcp-05.lan
+dhcp-06.lan
+proxy-01.lan
+proxy-02.lan
