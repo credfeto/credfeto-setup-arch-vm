@@ -241,6 +241,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - auto-update script, service and timer, superseded by the hourly ansible-pull
 - reflector, its timer and config, and chaotic-mirrorlist from DNS hosts (dns-NN)
 - Remove dead apparmor-profiles task
+- host_vars for dhcp-01..06.lan: the DHCP servers are now dhcp-0N.servers.lan (#313)
 ### Deployment Changes
 - Existing hosts get /etc/resolv.conf replaced and systemd-resolved restarted on next run
 - Existing hosts must re-run ansible-pull to pick up DNSSEC=no
