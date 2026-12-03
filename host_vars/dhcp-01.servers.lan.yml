@@ -1,0 +1,4 @@
+---
+container_runtime: none
+sysctl_ip_forwarding: false
+reboot_on_calendar: "*-*-* 02:10"

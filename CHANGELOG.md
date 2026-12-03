@@ -91,6 +91,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - pacman.conf.d drop-in directories for options and repositories, set via host_vars
 - dhcp-01..06 host_vars: no containers, IP forwarding off, staggered reboot windows (#296)
 - CI check that host_vars files are full .lan names listed in .github/host-vars-hosts.txt
+- host_vars for dhcp-01..06.servers.lan (copies) ahead of the DHCP servers' zone rename (#311)
 ### Fixed
 - Firewall: no masquerade on hosts without forwarding or containers, so forwarding stays off - #300
 - systemd-journal-upload retries for ever instead of staying failed after start-limit-hit
