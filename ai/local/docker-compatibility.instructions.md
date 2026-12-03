@@ -41,7 +41,7 @@ Hosts that must run neither Docker nor Podman set `container_runtime: none`. Bot
 
 ## Per-Host Overrides
 
-Override the default for a single host in `host_vars/<ansible_nodename>.yml` (the full node name, e.g. `host_vars/proxy-01.lan.yml`). `site.yml` loads this file explicitly in `pre_tasks`, because the play targets `localhost` under `ansible-pull` and Ansible's own `host_vars` lookup never matches the real hostname. `site.yml` also fails the run if `container_runtime` is not `docker`, `podman` or `none`.
+Override the default for a single host in `host_vars/<ansible_nodename>.yml` (the full node name, e.g. `host_vars/proxy-01.lan.yml`). Hosts are identified by their full name only; there is no short-name fallback, because short names are not unique across VLANs. A host whose name matches `host_vars_required_pattern` (`group_vars/all.yml`) fails the run when its file is missing, and CI checks every file name against `.github/host-vars-hosts.txt`. `site.yml` loads this file explicitly in `pre_tasks`, because the play targets `localhost` under `ansible-pull` and Ansible's own `host_vars` lookup never matches the real hostname. `site.yml` also fails the run if `container_runtime` is not `docker`, `podman` or `none`.
 
 ## Runtime Selection
 

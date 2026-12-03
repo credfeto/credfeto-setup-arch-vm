@@ -7,6 +7,11 @@
 # own host_vars lookup (keyed by inventory_hostname) never matches it.
 container_runtime: docker
 
+# Hosts whose node name matches this must have a host_vars/<full name>.yml:
+# site.yml fails the run when it is missing, instead of silently applying
+# the defaults (Docker, forwarding on) to a DHCP server or a DMZ proxy.
+host_vars_required_pattern: '^(dhcp|proxy)-[0-9]+\.'
+
 # sysctl_ip_forwarding enables IPv4/IPv6 packet forwarding, which container
 # networking needs. Hosts that route nothing (e.g. DHCP servers with
 # container_runtime: none) set it false in host_vars so they do not forward.

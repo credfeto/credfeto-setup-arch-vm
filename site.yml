@@ -14,12 +14,41 @@
 
   # inventory_hostname is always "localhost" under ansible-pull, so Ansible
   # never auto-loads host_vars/<hostname>.yml; load it by the real node name.
+  # Hosts are identified by their FULL name only (proxy-01.dmz.lan): short
+  # names are not unique across VLANs, so there is no short-name fallback.
+  # A miss is reported, and is fatal for hosts that must have overrides
+  # (host_vars_required_pattern), so a rename can never silently drop them.
   # Tagged always so --tags <role> runs still see the per-host overrides.
   pre_tasks:
+    - name: Find the per-host variable overrides
+      ansible.builtin.set_fact:
+        host_vars_file: >-
+          {{ query('ansible.builtin.first_found',
+                   files=[ansible_nodename ~ '.yml'],
+                   paths=[playbook_dir ~ '/host_vars'], skip=True)
+             | first | default('') }}
+      tags: always
+
+    - name: Report the per-host variable overrides
+      ansible.builtin.debug:
+        msg: "host_vars: {{ host_vars_file | basename if host_vars_file else 'NONE' }} (node name {{ ansible_nodename }})"
+      tags: always
+
+    - name: Require per-host overrides where the host needs them
+      ansible.builtin.assert:
+        that: host_vars_file | length > 0
+        fail_msg: >-
+          No host_vars/{{ ansible_nodename }}.yml, but {{ ansible_nodename }} matches
+          host_vars_required_pattern ({{ host_vars_required_pattern }}). Add the file
+          (a copy of the host's old one after a rename) before running again.
+        quiet: true
+      when: ansible_nodename is regex(host_vars_required_pattern)
+      tags: always
+
     - name: Load per-host variable overrides
       ansible.builtin.include_vars:
-        file: "{{ item }}"
-      loop: "{{ query('ansible.builtin.first_found', files=[ansible_nodename ~ '.yml'], paths=[playbook_dir ~ '/host_vars'], skip=True) }}"
+        file: "{{ host_vars_file }}"
+      when: host_vars_file | length > 0
       tags: always
 
     - name: Validate container_runtime
