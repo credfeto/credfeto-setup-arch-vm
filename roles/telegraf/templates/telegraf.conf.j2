@@ -7,6 +7,11 @@
   flush_interval = "10s"
   flush_jitter = "0s"
   precision = ""
+  # The host label is deliberately the FULL node name (the kernel hostname,
+  # e.g. dns-05.lan), not the short name: two machines on different VLANs
+  # can share a short name, and their metrics would merge. Renaming a host
+  # (e.g. into a per-VLAN zone, credfeto/credfeto-dns#61) therefore starts a
+  # new set of series for it; credfeto/credfeto-monitoring#95 covers alerts.
   hostname = ""
   omit_hostname = false
 

@@ -228,6 +228,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Reduced per-run CPU cost of verify-before-restart checks and pending-handler retry (#277)
 - LYNIS.md: record TIME-3185 (timesyncd recent-sync warning) as an expected false positive (#248)
 - Own /etc/pacman.conf as a Jinja template in the packages role (#227)
+- Documented why telegraf's host label is the full node name
 ### Deprecated
 ### Removed
 - users: stop adding markr's authorized keys from https://github.com/credfeto.keys
