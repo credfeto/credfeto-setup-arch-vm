@@ -132,6 +132,100 @@
     handler_retry_pending: [Reload networkctl]
   when: network_write_systemd_networkd_configuration_for_primary_interface is changed  # noqa: no-handler - marker must precede the handler
 
+# Hosts built from the cloud image still carry cloud-init's
+# 10-cloud-init-eth0.network. networkd applies the first matching .network
+# file in lexical order, so that file ("1" sorts before "e") wins over the
+# role's eth0.network and adds its own per-link DNS= and Domains=, bypassing
+# the global list and Domains=~. below. Once cloud-init is disabled and the
+# role's eth0.network carries the address and gateway, move the cloud-init
+# file aside (networkd ignores files not ending in .network), reload, and check
+# the interface now uses eth0.network and still has an IPv4 address. If it
+# doesn't, put the file back and reload, so a host never loses its address.
+- name: Check whether cloud-init is disabled
+  ansible.builtin.stat:
+    path: /etc/cloud/cloud-init.disabled
+  register: network_cloud_init_disabled
+  when: not ansible_check_mode
+
+- name: Check for cloud-init's network file
+  ansible.builtin.stat:
+    path: /etc/systemd/network/10-cloud-init-eth0.network
+  register: network_cloud_init_network_file
+  when: not ansible_check_mode
+
+- name: Read the role's eth0.network
+  ansible.builtin.slurp:
+    src: /etc/systemd/network/eth0.network
+  register: network_role_network_file
+  when:
+    - not ansible_check_mode
+    - network_cloud_init_disabled.stat.exists
+    - network_cloud_init_network_file.stat.exists
+
+- name: Retire cloud-init's network file
+  when:
+    - not ansible_check_mode
+    - network_cloud_init_disabled.stat.exists
+    - network_cloud_init_network_file.stat.exists
+    - network_role_network_file.content is defined
+    - (network_role_network_file.content | b64decode) is search('(?m)^Address=\\d')
+    - (network_role_network_file.content | b64decode) is search('(?m)^Gateway=')
+  block:
+    - name: Move cloud-init's network file aside
+      ansible.builtin.copy:
+        src: /etc/systemd/network/10-cloud-init-eth0.network
+        dest: /etc/systemd/network/10-cloud-init-eth0.network.retired
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Remove cloud-init's network file
+      ansible.builtin.file:
+        path: /etc/systemd/network/10-cloud-init-eth0.network
+        state: absent
+
+    - name: Reload networkd without cloud-init's network file
+      ansible.builtin.command:
+        cmd: networkctl reload
+      changed_when: true
+
+    - name: Check the interface uses eth0.network and kept its IPv4 address
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          networkctl status {{ network_nic.stdout }} --no-pager \
+            | grep -q 'Network File: /etc/systemd/network/eth0.network' \
+            && ip -o -4 addr show dev {{ network_nic.stdout }} scope global | grep -q inet
+        executable: /bin/bash
+      register: network_cloud_init_retire_check
+      changed_when: false
+      until: network_cloud_init_retire_check.rc == 0
+      retries: 10
+      delay: 2
+
+  rescue:
+    - name: Restore cloud-init's network file
+      ansible.builtin.copy:
+        src: /etc/systemd/network/10-cloud-init-eth0.network.retired
+        dest: /etc/systemd/network/10-cloud-init-eth0.network
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Reload networkd with cloud-init's network file restored
+      ansible.builtin.command:
+        cmd: networkctl reload
+      changed_when: true
+
+    - name: Fail after restoring cloud-init's network file
+      ansible.builtin.fail:
+        msg: >-
+          {{ network_nic.stdout }} did not come up on eth0.network with an IPv4
+          address after removing 10-cloud-init-eth0.network; the file was put
+          back and networkd reloaded.
+
 # DNS servers get the static file directly (glibc only reads the first 3
 # nameserver lines; see the comments in templates/resolv.conf.j2). Every
 # other host uses systemd-resolved instead, which has no such limit.

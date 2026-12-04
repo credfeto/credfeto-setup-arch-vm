@@ -174,6 +174,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - telegraf: use HTTP/1.1 and a write watchdog so metrics resume after a firewall reboot (#295)
 - host_vars named by node (proxy-01/02) so the proxies get container_runtime none and no forwarding
 - site.yml logs the host_vars file it loaded and fails for dhcp/proxy hosts that have none
+- Retire cloud-init's 10-cloud-init-eth0.network once cloud-init is disabled (#315)
 ### Changed
 - Every host except the Linux package caches takes packages only from the internal cache
 - Audit records also go to the systemd journal, so journal_upload forwards them
@@ -233,6 +234,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Own /etc/pacman.conf as a Jinja template in the packages role (#227)
 - Documented why telegraf's host label is the full node name
 - br_netfilter and the bridge sysctl are only set up where a container runtime is used
+- resolved DNS server order rotated per host (hash of full node name) to spread DNS load (#315)
 ### Deprecated
 ### Removed
 - users: stop adding markr's authorized keys from https://github.com/credfeto.keys

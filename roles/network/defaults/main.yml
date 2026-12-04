@@ -22,3 +22,20 @@ network_nameserver_suffixes:
 
 network_nameservers_ipv4: "{{ network_nameserver_suffixes | map('regex_replace', '^', network_nameserver_prefix_ipv4) | list }}"
 network_nameservers_ipv6: "{{ network_nameserver_suffixes | map('regex_replace', '^', network_nameserver_prefix_ipv6) | list }}"
+
+# systemd-resolved sends every query to its first server and only moves on
+# when that one fails, so a fixed order puts nearly all the fleet's DNS on the
+# first box. Each host gets the list rotated by a fixed offset instead: the
+# first 8 hex digits of the SHA-1 of its FULL node name, modulo the list
+# length. The same host always gets the same order (no flapping between
+# ansible-pull runs), different hosts spread across all the servers, and every
+# list still holds every server, so failover still covers all of them. The
+# IPv4 and IPv6 lists are built from the same rotated suffixes, so they stay in
+# step. Only templates/resolved-dns.conf.j2 uses these; the DNS servers' own
+# static resolv.conf keeps the unrotated lists above.
+network_nameserver_rotation: "{{ (ansible_nodename | hash('sha1'))[:8] | int(base=16) % (network_nameserver_suffixes | length) }}"
+network_resolved_nameserver_suffixes: >-
+  {{ network_nameserver_suffixes[network_nameserver_rotation | int:]
+     + network_nameserver_suffixes[:network_nameserver_rotation | int] }}
+network_resolved_nameservers_ipv4: "{{ network_resolved_nameserver_suffixes | map('regex_replace', '^', network_nameserver_prefix_ipv4) | list }}"
+network_resolved_nameservers_ipv6: "{{ network_resolved_nameserver_suffixes | map('regex_replace', '^', network_nameserver_prefix_ipv6) | list }}"
