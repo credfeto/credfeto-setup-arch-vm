@@ -94,6 +94,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - CI check that host_vars files are full .lan names listed in .github/host-vars-hosts.txt
 - host_vars for dhcp-01..06.servers.lan (copies) ahead of the DHCP servers' zone rename (#311)
 ### Fixed
+- Declare podman as the container runtime for development.lan so the runtime check passes
 - Orchestrator hosts declared as Podman hosts; userns drop-in is 1 on Podman hosts, 0 elsewhere
 - Fail the run when an installed container runtime differs from container_runtime
 - Firewall: no masquerade on hosts without forwarding or containers, so forwarding stays off - #300

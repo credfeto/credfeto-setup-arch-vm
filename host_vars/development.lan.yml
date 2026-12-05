@@ -1,4 +1,7 @@
 ---
+# Development host: runs rootless Podman only, no Docker.
+container_runtime: podman
+
 # python-pylint 4.0.7 crashes with python-astroid 4.3.x; hold astroid until pylint catches up.
 pacman_options_dropins:
   - name: 50-hold-python-astroid
