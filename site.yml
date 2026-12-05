@@ -58,6 +58,37 @@
         quiet: true
       tags: always
 
+    # Exactly one runtime (or none) may be installed, and it must be the one
+    # host_vars declares. Ansible never uninstalls a runtime: which one belongs
+    # on a host is a human decision, so a host carrying the wrong one (or both)
+    # fails the run here, before any role, until someone removes it by hand.
+    # The declared runtime may still be missing on a fresh host (the packages
+    # role installs it), so only the presence of a wrong runtime fails.
+    - name: Find the installed container runtimes
+      ansible.builtin.stat:
+        path: "/usr/bin/{{ item }}"
+      loop: [docker, podman]
+      register: container_runtime_binaries
+      tags: always
+
+    - name: Require the installed runtime to match container_runtime
+      vars:
+        container_runtimes_found: >-
+          {{ container_runtime_binaries.results
+             | selectattr('stat.exists') | map(attribute='item') | list }}
+        container_runtimes_wrong: >-
+          {{ container_runtimes_found | reject('equalto', container_runtime) | list }}
+      ansible.builtin.assert:
+        that: container_runtimes_wrong | length == 0
+        fail_msg: >-
+          {{ ansible_nodename }} declares container_runtime '{{ container_runtime }}'
+          but has {{ container_runtimes_found | join(' and ') }} installed. Only the
+          declared runtime may be present. A human must decide which runtime belongs
+          on this host and remove the other by hand (Ansible never uninstalls one),
+          or change container_runtime in host_vars/{{ ansible_nodename }}.yml.
+        quiet: true
+      tags: always
+
   roles:
     # First, because it reads the pending handler markers and publishes
     # handler_retry_pending_handlers, which later roles' verify checks use.
