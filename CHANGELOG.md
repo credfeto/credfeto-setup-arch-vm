@@ -94,6 +94,8 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - CI check that host_vars files are full .lan names listed in .github/host-vars-hosts.txt
 - host_vars for dhcp-01..06.servers.lan (copies) ahead of the DHCP servers' zone rename (#311)
 ### Fixed
+- Orchestrator hosts declared as Podman hosts; userns drop-in is 1 on Podman hosts, 0 elsewhere
+- Fail the run when an installed container runtime differs from container_runtime
 - Firewall: no masquerade on hosts without forwarding or containers, so forwarding stays off - #300
 - systemd-journal-upload retries for ever instead of staying failed after start-limit-hit
 - systemd-resolved serves stale cached answers for up to 1 hour when no upstream answers

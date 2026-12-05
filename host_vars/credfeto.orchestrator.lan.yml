@@ -1,0 +1,5 @@
+---
+# Orchestrator host: agent sessions run in rootless Podman, and the host runs
+# no Docker (Mark, 5 Dec 2026). Podman also needs
+# kernel.unprivileged_userns_clone=1, which the podman role sets for this runtime.
+container_runtime: podman
