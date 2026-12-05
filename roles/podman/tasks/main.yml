@@ -17,27 +17,45 @@
     mode: "0644"
   when: container_runtime == 'podman'
 
-# Docker hosts need this too: linux-hardened defaults it to 0, and Docker
-# hosts may also run rootless Podman (for example agent containers), which
-# fails to start without unprivileged user namespaces.
-- name: Enable kernel.unprivileged_userns_clone for rootless containers
+# Rootless Podman needs unprivileged user namespaces, and linux-hardened
+# defaults them to 0. Rootful Docker does not need them. Podman can be
+# installed on a host whatever container_runtime says (for example agent
+# containers on a Docker host), so key on the binary: Podman present wins.
+- name: Check whether podman is installed
+  ansible.builtin.stat:
+    path: /usr/bin/podman
+  register: podman_binary
+
+- name: Enable kernel.unprivileged_userns_clone for rootless Podman
   ansible.posix.sysctl:
     name: kernel.unprivileged_userns_clone
     value: "1"
     sysctl_file: /etc/sysctl.d/10-kernel.unprivileged_userns_clone.conf
     reload: true
-  when: container_runtime in ['docker', 'podman']
+  when: container_runtime == 'podman' or podman_binary.stat.exists
 
-# With no container runtime nothing needs unprivileged user namespaces, so
-# the same drop-in turns them off (and overwrites a value of 1 left by an
-# earlier podman run).
+# With no container runtime and no Podman nothing needs unprivileged user
+# namespaces, so the same drop-in turns them off (and overwrites a value of 1
+# left by an earlier podman run).
 - name: Disable kernel.unprivileged_userns_clone when no container runtime
   ansible.posix.sysctl:
     name: kernel.unprivileged_userns_clone
     value: "0"
     sysctl_file: /etc/sysctl.d/10-kernel.unprivileged_userns_clone.conf
     reload: true
-  when: container_runtime == 'none'
+  when:
+    - container_runtime == 'none'
+    - not podman_binary.stat.exists
+
+# Rootful Docker does not need unprivileged user namespaces, so a Docker host
+# without Podman only loses a stale drop-in.
+- name: Remove the user namespace drop-in on Docker hosts without Podman
+  ansible.builtin.file:
+    path: /etc/sysctl.d/10-kernel.unprivileged_userns_clone.conf
+    state: absent
+  when:
+    - container_runtime == 'docker'
+    - not podman_binary.stat.exists
 
 - name: Deploy Podman security audit script
   ansible.builtin.copy:
