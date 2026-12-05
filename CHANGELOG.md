@@ -10,6 +10,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 
 ## [Unreleased]
 ### Security
+- Use RFC 7217 (prefixstable) IPv6 SLAAC and link-local addresses instead of MAC-based EUI-64
 - Audit: log execve only for login sessions (auid >= 1000 or 0), not daemons or containers
 - Remove leftover 9*-*RootLogin.conf sshd drop-ins that set PermitRootLogin yes
 - Pin actions/checkout to a commit SHA in the ansible-lint and security-review workflows

@@ -45,6 +45,13 @@ IPv6AcceptRA=yes
 # address gets picked as the source for connections this host initiates.
 IPv6PrivacyExtensions=yes
 
+# IPv6LinkLocalAddressGenerationMode=stable-privacy: derive the fe80::
+# link-local interface ID with RFC 7217 (a secret built from the machine-id
+# and the interface name) instead of EUI-64, which embeds the NIC MAC. See
+# Token=prefixstable in [IPv6AcceptRA] at the end of this file for the
+# matching change to the global SLAAC address.
+IPv6LinkLocalAddressGenerationMode=stable-privacy
+
 # Address=: one line per detected address (there can be more than one per
 # family - e.g. a manually added secondary/vanity address - hence the loops
 # below rather than a single line). IPv4 addressing on this fleet is
@@ -74,3 +81,13 @@ NTP={{ network_gw4.stdout }}
 {% for addr in network_ipv6.stdout_lines %}
 Address={{ addr }}
 {% endfor %}
+
+[IPv6AcceptRA]
+# Token=prefixstable: generate the stable SLAAC address with RFC 7217
+# (systemd 250+), keyed on the machine-id, interface name and prefix, instead
+# of the default EUI-64, which embeds the NIC MAC in every global address.
+# It stays the same across reboots for a given prefix. Changing this moves
+# each host's stable SLAAC address once; addresses pinned by the Address=
+# loop above are static and unaffected, and IPv6PrivacyExtensions still
+# prefers temporary addresses for outgoing connections.
+Token=prefixstable
