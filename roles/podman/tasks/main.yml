@@ -17,17 +17,20 @@
     mode: "0644"
   when: container_runtime == 'podman'
 
-- name: Enable kernel.unprivileged_userns_clone for Podman rootless containers
+# Docker hosts need this too: linux-hardened defaults it to 0, and Docker
+# hosts may also run rootless Podman (for example agent containers), which
+# fails to start without unprivileged user namespaces.
+- name: Enable kernel.unprivileged_userns_clone for rootless containers
   ansible.posix.sysctl:
     name: kernel.unprivileged_userns_clone
     value: "1"
     sysctl_file: /etc/sysctl.d/10-kernel.unprivileged_userns_clone.conf
     reload: true
-  when: container_runtime == 'podman'
+  when: container_runtime in ['docker', 'podman']
 
 # With no container runtime nothing needs unprivileged user namespaces, so
 # the same drop-in turns them off (and overwrites a value of 1 left by an
-# earlier podman run). Docker hosts only lose a stale podman drop-in.
+# earlier podman run).
 - name: Disable kernel.unprivileged_userns_clone when no container runtime
   ansible.posix.sysctl:
     name: kernel.unprivileged_userns_clone
@@ -35,12 +38,6 @@
     sysctl_file: /etc/sysctl.d/10-kernel.unprivileged_userns_clone.conf
     reload: true
   when: container_runtime == 'none'
-
-- name: Remove the Podman user namespace drop-in on Docker hosts
-  ansible.builtin.file:
-    path: /etc/sysctl.d/10-kernel.unprivileged_userns_clone.conf
-    state: absent
-  when: container_runtime == 'docker'
 
 - name: Deploy Podman security audit script
   ansible.builtin.copy:
