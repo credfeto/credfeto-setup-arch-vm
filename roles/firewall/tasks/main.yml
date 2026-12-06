@@ -192,13 +192,22 @@
 # Docker leftovers on hosts that no longer run Docker: removing the package
 # leaves its firewalld policy (docker-forwarding, target ACCEPT), the docker
 # zone and its own nftables tables behind.
-- name: Check for a leftover docker-forwarding firewalld policy
+# List the permanent policies and zones rather than probing a named one with
+# --info-policy / --info-zone: firewalld logs every lookup of a missing object
+# at ERROR level (INVALID_POLICY / INVALID_ZONE), while listing never does.
+- name: List permanent firewalld policies
   ansible.builtin.command:
-    cmd: firewall-cmd --permanent --info-policy=docker-forwarding
-  register: firewall_docker_policy_check
+    cmd: firewall-cmd --permanent --get-policies
+  register: firewall_permanent_policies
   changed_when: false
-  failed_when: false
-  when: container_runtime != 'docker'
+  check_mode: false
+
+- name: List permanent firewalld zones
+  ansible.builtin.command:
+    cmd: firewall-cmd --permanent --get-zones
+  register: firewall_permanent_zones
+  changed_when: false
+  check_mode: false
 
 - name: Remove the leftover docker-forwarding firewalld policy
   ansible.builtin.command:
@@ -206,7 +215,7 @@
   register: firewall_docker_policy_removed
   changed_when: true
   notify: Reload firewalld
-  when: container_runtime != 'docker' and firewall_docker_policy_check.rc == 0
+  when: container_runtime != 'docker' and 'docker-forwarding' in firewall_permanent_policies.stdout.split()
 
 - name: Record Reload firewalld as pending
   ansible.builtin.include_role:
@@ -216,21 +225,13 @@
     handler_retry_pending: [Reload firewalld]
   when: firewall_docker_policy_removed is changed  # noqa: no-handler - marker must precede the handler
 
-- name: Check for a leftover docker firewalld zone
-  ansible.builtin.command:
-    cmd: firewall-cmd --permanent --info-zone=docker
-  register: firewall_docker_zone_leftover_check
-  changed_when: false
-  failed_when: false
-  when: container_runtime != 'docker'
-
 - name: Remove the leftover docker firewalld zone
   ansible.builtin.command:
     cmd: firewall-cmd --permanent --delete-zone=docker
   register: firewall_docker_zone_removed
   changed_when: true
   notify: Reload firewalld
-  when: container_runtime != 'docker' and firewall_docker_zone_leftover_check.rc == 0
+  when: container_runtime != 'docker' and 'docker' in firewall_permanent_zones.stdout.split()
 
 - name: Record Reload firewalld as pending
   ansible.builtin.include_role:
@@ -264,30 +265,22 @@
 
 # Docker zone: only needed when container_runtime is docker.
 # Docker uses the nftables backend and does not register a firewalld zone.
-- name: Check if docker firewalld zone exists
-  ansible.builtin.command:
-    cmd: firewall-cmd --permanent --info-zone=docker
-  register: firewall_docker_zone_check
-  changed_when: false
-  failed_when: false
-  when: container_runtime == 'docker'
-
 - name: Create docker firewalld zone
   ansible.builtin.command:
     cmd: firewall-cmd --permanent --new-zone=docker
-  when: container_runtime == 'docker' and firewall_docker_zone_check.rc != 0
+  when: container_runtime == 'docker' and 'docker' not in firewall_permanent_zones.stdout.split()
   changed_when: true
 
 - name: Set docker zone target to ACCEPT
   ansible.builtin.command:
     cmd: firewall-cmd --permanent --zone=docker --set-target=ACCEPT
-  when: container_runtime == 'docker' and firewall_docker_zone_check.rc != 0
+  when: container_runtime == 'docker' and 'docker' not in firewall_permanent_zones.stdout.split()
   changed_when: true
 
 - name: Reload firewalld to activate docker zone
   ansible.builtin.command:
     cmd: firewall-cmd --reload
-  when: container_runtime == 'docker' and firewall_docker_zone_check.rc != 0
+  when: container_runtime == 'docker' and 'docker' not in firewall_permanent_zones.stdout.split()
   changed_when: true
 
 - name: Assign Docker bridge subnet to docker zone
