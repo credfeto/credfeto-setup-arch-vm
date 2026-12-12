@@ -1,0 +1,27 @@
+---
+- name: Read the passwd database for the exec audit exclusions
+  ansible.builtin.getent:
+    database: passwd
+  when: audit_exec_exclude_accounts | length > 0
+
+# getent_passwd maps each name to [password, uid, gid, gecos, home, shell].
+# Only uids >= 1000 can match the rules being narrowed, so lower ones (root
+# included) are dropped rather than emitted.
+- name: Resolve the exec audit exclusions to uids
+  ansible.builtin.set_fact:
+    audit_exec_exclude_uids: >-
+      {{ audit_exec_exclude_accounts
+         | select('in', audit_passwd)
+         | map('extract', audit_passwd)
+         | map(attribute='1') | map('int')
+         | select('ge', 1000) | unique | sort | list }}
+    audit_exec_exclude_missing: "{{ audit_exec_exclude_accounts | reject('in', audit_passwd) | list }}"
+  vars:
+    audit_passwd: "{{ ansible_facts.getent_passwd | default({}) if audit_exec_exclude_accounts | length > 0 else {} }}"
+
+- name: Warn about exec audit exclusions for missing accounts
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: audit_exec_exclude_accounts lists {{ audit_exec_exclude_missing | join(', ') }},
+      not in passwd on this host; their commands stay audited.
+  when: audit_exec_exclude_missing | length > 0

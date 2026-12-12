@@ -1,0 +1,7 @@
+---
+# Account names whose commands the exec audit rules skip: non-interactive
+# automation that logs in over SSH and so has a login UID (auid). Each name is
+# looked up in passwd at run time; a missing account is skipped with a
+# warning, and accounts below uid 1000 (root included) are never excluded.
+# The rules are immutable (-e 2), so a change only loads after a reboot.
+audit_exec_exclude_accounts: []
