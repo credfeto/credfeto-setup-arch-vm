@@ -13,64 +13,16 @@
     group: root
     mode: "0750"
 
+- name: Resolve accounts excluded from the exec audit rules
+  ansible.builtin.import_tasks: exec_exclude.yml
+
 - name: Write hardening audit rules
-  ansible.builtin.copy:
+  ansible.builtin.template:
+    src: hardening.rules.j2
     dest: /etc/audit/rules.d/hardening.rules
     owner: root
     group: root
     mode: "0640"
-    content: |
-      # Delete all existing rules on load
-      -D
-
-      # Set buffer size (increase if audit backlog warnings appear)
-      -b 8192
-
-      # Log execve calls from login sessions only (who ran what).
-      # auid is the login UID and survives sudo/su, so anything a human runs
-      # (including root via sudo) is still recorded. Daemons, systemd services
-      # and timers (ansible-pull, docker/podman containers, batch jobs) have an
-      # unset auid and are skipped: logging every execve on exec-heavy hosts
-      # (git, dotnet, podman workloads) filled the audit backlog and stalled
-      # processes in backlog_wait, costing far more than it recorded.
-      -a always,exit -F arch=b64 -S execve -F auid>=1000 -F auid!=unset -k exec
-      -a always,exit -F arch=b32 -S execve -F auid>=1000 -F auid!=unset -k exec
-      -a always,exit -F arch=b64 -S execve -F auid=0 -k exec
-      -a always,exit -F arch=b32 -S execve -F auid=0 -k exec
-
-      # Monitor authentication files
-      -w /etc/passwd -p wa -k auth
-      -w /etc/shadow -p wa -k auth
-      -w /etc/group -p wa -k auth
-      -w /etc/sudoers -p wa -k auth
-      -w /etc/sudoers.d/ -p wa -k auth
-
-      # Monitor SSH config changes
-      -w /etc/ssh/sshd_config -p wa -k sshd
-      -w /etc/ssh/sshd_config.d/ -p wa -k sshd
-
-      # Monitor kernel module loading
-      -a always,exit -F arch=b64 -S init_module -S finit_module -k modules
-      -a always,exit -F arch=b64 -S delete_module -k modules
-      -a always,exit -F arch=b32 -S init_module -S finit_module -k modules
-      -a always,exit -F arch=b32 -S delete_module -k modules
-
-      # Monitor mount operations
-      -a always,exit -F arch=b64 -S mount -S umount2 -k mounts
-      -a always,exit -F arch=b32 -S mount -S umount2 -k mounts
-
-      # Monitor time changes
-      -a always,exit -F arch=b64 -S adjtimex -S settimeofday -S clock_settime -k time
-      -a always,exit -F arch=b32 -S adjtimex -S settimeofday -S clock_settime -k time
-
-      # Monitor firewall config
-      -w /etc/firewalld/ -p wa -k firewall
-
-      # Monitor Docker config
-      -w /etc/docker/ -p wa -k docker
-
-      # Make rules immutable (requires reboot to change)
-      -e 2
 
 # auditd's defaults flush to disk every 50 records (flush = INCREMENTAL_ASYNC,
 # freq = 50). On a CoW root (btrfs) each of those small syncs rewrites whole

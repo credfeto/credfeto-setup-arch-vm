@@ -6,3 +6,8 @@ container_runtime: podman
 pacman_options_dropins:
   - name: 50-hold-python-astroid
     content: IgnorePkg = python-astroid
+
+# Agent build and test runs log in over SSH as familiar, so each execve had a
+# login UID and was audited (about 147M records/day); keep humans audited.
+audit_exec_exclude_accounts:
+  - familiar

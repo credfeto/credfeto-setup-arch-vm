@@ -1,0 +1,62 @@
+# Delete all existing rules on load
+-D
+
+# Set buffer size (increase if audit backlog warnings appear)
+-b 8192
+
+# Log execve calls from login sessions only (who ran what).
+# auid is the login UID and survives sudo/su, so anything a human runs
+# (including root via sudo) is still recorded. Daemons, systemd services
+# and timers (ansible-pull, docker/podman containers, batch jobs) have an
+# unset auid and are skipped: logging every execve on exec-heavy hosts
+# (git, dotnet, podman workloads) filled the audit backlog and stalled
+# processes in backlog_wait, costing far more than it recorded.
+{#
+  Accounts in audit_exec_exclude_accounts (automation that logs in over SSH,
+  so it has a login UID) are left out with auid!= on the auid>=1000 rules.
+  The exclusion stays inside these two rules, so it does not depend on rule
+  order and cannot hide any other rule; root (auid=0) is never excluded.
+  A Jinja comment, so with an empty list the file is byte-identical to the
+  old one and no host gets a rules change (and a reboot) from this.
+#}
+{% if audit_exec_exclude_uids | length > 0 %}
+# Not audited here (automation accounts): auid {{ audit_exec_exclude_uids | join(', ') }}
+{% endif %}
+-a always,exit -F arch=b64 -S execve -F auid>=1000 -F auid!=unset{% for audit_uid in audit_exec_exclude_uids %} -F auid!={{ audit_uid }}{% endfor %} -k exec
+-a always,exit -F arch=b32 -S execve -F auid>=1000 -F auid!=unset{% for audit_uid in audit_exec_exclude_uids %} -F auid!={{ audit_uid }}{% endfor %} -k exec
+-a always,exit -F arch=b64 -S execve -F auid=0 -k exec
+-a always,exit -F arch=b32 -S execve -F auid=0 -k exec
+
+# Monitor authentication files
+-w /etc/passwd -p wa -k auth
+-w /etc/shadow -p wa -k auth
+-w /etc/group -p wa -k auth
+-w /etc/sudoers -p wa -k auth
+-w /etc/sudoers.d/ -p wa -k auth
+
+# Monitor SSH config changes
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd
+
+# Monitor kernel module loading
+-a always,exit -F arch=b64 -S init_module -S finit_module -k modules
+-a always,exit -F arch=b64 -S delete_module -k modules
+-a always,exit -F arch=b32 -S init_module -S finit_module -k modules
+-a always,exit -F arch=b32 -S delete_module -k modules
+
+# Monitor mount operations
+-a always,exit -F arch=b64 -S mount -S umount2 -k mounts
+-a always,exit -F arch=b32 -S mount -S umount2 -k mounts
+
+# Monitor time changes
+-a always,exit -F arch=b64 -S adjtimex -S settimeofday -S clock_settime -k time
+-a always,exit -F arch=b32 -S adjtimex -S settimeofday -S clock_settime -k time
+
+# Monitor firewall config
+-w /etc/firewalld/ -p wa -k firewall
+
+# Monitor Docker config
+-w /etc/docker/ -p wa -k docker
+
+# Make rules immutable (requires reboot to change)
+-e 2

@@ -240,10 +240,11 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Documented why telegraf's host label is the full node name
 - br_netfilter and the bridge sysctl are only set up where a container runtime is used
 - resolved DNS server order rotated per host (hash of full node name) to spread DNS load (#315)
+- Audit: hosts can skip exec audit for automation accounts (dev: familiar); loads after next reboot
 ### Deprecated
 ### Removed
 - users: stop adding markr's authorized keys from https://github.com/credfeto.keys
-- Remove criu and pigz packages — neither is used or configured by the script
+- Remove criu and pigz packages - neither is used or configured by the script
 - Remove curl-based security script in favour of ansible-pull timer
 - auto-update script, service and timer, superseded by the hourly ansible-pull
 - reflector, its timer and config, and chaotic-mirrorlist from DNS hosts (dns-NN)
