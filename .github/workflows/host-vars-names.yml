@@ -33,6 +33,8 @@ jobs:
     steps:
       - name: "Checkout source"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # site.yml loads host_vars/<full node name>.yml and ignores anything
       # else, so a misnamed file (proxy.lan.yml) would never apply.
@@ -43,7 +45,7 @@ jobs:
           for f in host_vars/*; do
             [ -e "$f" ] || continue
             name=$(basename "$f" .yml)
-            if ! printf '%s\n' "$name" | grep -Eq '^[a-z0-9-]+(\.[a-z0-9-]+)*\.lan$' || [ "$(basename "$f")" != "$name.yml" ]; then
+            if ! grep -Eq '^[a-z0-9-]+(\.[a-z0-9-]+)*\.lan$' <<< "$name" || [ "$(basename "$f")" != "$name.yml" ]; then
               echo "::error file=$f::host_vars files must be named <full host name>.yml, ending in .lan.yml"
               bad=1
             elif ! grep -Fqx "$name" "$list"; then

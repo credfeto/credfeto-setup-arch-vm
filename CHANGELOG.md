@@ -180,6 +180,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - host_vars named by node (proxy-01/02) so the proxies get container_runtime none and no forwarding
 - site.yml logs the host_vars file it loaded and fails for dhcp/proxy hosts that have none
 - Retire cloud-init's 10-cloud-init-eth0.network once cloud-init is disabled (#315)
+- Set persist-credentials: false on checkout steps in own workflows (#329)
 ### Changed
 - Every host except the Linux package caches takes packages only from the internal cache
 - Audit records also go to the systemd journal, so journal_upload forwards them
