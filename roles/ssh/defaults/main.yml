@@ -1,0 +1,7 @@
+---
+# Base URL of the key server; sshd asks <base>/<node name>/<user>.
+ssh_key_server_base_url: https://keys.markridgwell.com/keys
+
+# User whose keys the role looks up to check the key lookup works end to end.
+# Every host has markr (users role) and markr's keys are on the key server.
+ssh_key_lookup_check_user: markr
