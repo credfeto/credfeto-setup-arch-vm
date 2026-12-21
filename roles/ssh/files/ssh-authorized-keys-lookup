@@ -48,15 +48,43 @@ trap 'rm -f -- "$tmp"' EXIT
 # refuse connections as well as drop them. -q so no .curlrc can change the
 # request. --location --max-redirs 0 makes a redirect an error, so its body
 # never replaces the cached keys.
-http_code=$(curl -q --silent --fail --location --max-redirs 0 \
+#
+# curl never opens a file itself: the packaged AppArmor curl profile only lets
+# it write under $HOME and /tmp, so --output "$tmp" was refused (exit 23) and
+# every lookup fell back to the cache (#333). curl writes the body to stdout,
+# which the shell redirects into "$tmp", and the write-out goes to stderr, which
+# the command substitution captures; the redirect order keeps the two apart.
+# --silent keeps curl's own messages off stderr, and the marker below means
+# only the write-out is parsed even if anything else got there.
+result=$(curl -q --silent --fail --location --max-redirs 0 \
     --connect-timeout 2 --max-time 3 \
     --retry 3 --retry-delay 1 --retry-max-time 6 --retry-connrefused \
     --max-filesize 65536 \
-    --output "$tmp" --write-out '%{http_code}' \
-    "$base_url/$user")
+    --output - \
+    --write-out '%{stderr}\nlookup-result %{http_code} %{size_download}\n' \
+    "$base_url/$user" 2>&1 >"$tmp")
 status=$?
 
-if [ "$status" -eq 0 ] && [ -s "$tmp" ]; then
+http_code=
+size_download=
+case "$result" in
+    *'lookup-result '*)
+        result=${result##*lookup-result }
+        http_code=${result%% *}
+        size_download=${result#* }
+        ;;
+esac
+
+# On a retry curl truncates a file it opened, but it cannot truncate stdout, so
+# a body cut off by a timeout would be followed by the retried one. Only accept
+# the file if it holds exactly the bytes of the final transfer.
+size_ok=false
+case "$size_download" in
+    '' | *[!0-9]*) ;;
+    *) [ "$(wc -c <"$tmp")" -eq "$size_download" ] && size_ok=true ;;
+esac
+
+if [ "$status" -eq 0 ] && [ "$size_ok" = true ] && [ -s "$tmp" ]; then
     cat -- "$tmp"
     mv -f -- "$tmp" "$cache_file" 2>/dev/null
     exit 0

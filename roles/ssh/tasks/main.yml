@@ -353,6 +353,51 @@
     group: root
     mode: "0755"
 
+# The hot fix for #333 on the proxies let the curl AppArmor profile write the
+# cache directory. The lookup above no longer needs it (curl only writes to
+# stdout), so remove the override, but only when it holds nothing but that
+# rule: anything else in it was put there on purpose and is left alone.
+- name: Check for a local AppArmor curl override
+  ansible.builtin.stat:
+    path: /etc/apparmor.d/local/curl
+  register: ssh_apparmor_local_curl
+
+- name: Read the local AppArmor curl override
+  ansible.builtin.slurp:
+    src: /etc/apparmor.d/local/curl
+  register: ssh_apparmor_local_curl_content
+  when: ssh_apparmor_local_curl.stat.exists
+
+- name: Remove the ssh key lookup cache hot fix from the AppArmor curl profile
+  ansible.builtin.file:
+    path: /etc/apparmor.d/local/curl
+    state: absent
+  register: ssh_remove_apparmor_local_curl
+  when:
+    - ssh_apparmor_local_curl.stat.exists
+    - (ssh_apparmor_local_curl_content.content | b64decode | regex_replace('\\s+', ' ') | trim) == '/var/cache/ssh-authorized-keys/** rw,'
+
+- name: Check the AppArmor curl profile is installed
+  ansible.builtin.stat:
+    path: /etc/apparmor.d/curl
+  register: ssh_apparmor_curl_profile
+
+- name: Check AppArmor is enabled
+  ansible.builtin.stat:
+    path: /sys/kernel/security/apparmor/profiles
+  register: ssh_apparmor_enabled
+
+# Reloaded here rather than by a handler so the lookup check at the end of the
+# role runs against the profile without the hot fix.
+- name: Reload the AppArmor curl profile without the hot fix
+  ansible.builtin.command:
+    argv: [apparmor_parser, --replace, /etc/apparmor.d/curl]
+  changed_when: true
+  when:
+    - ssh_remove_apparmor_local_curl is changed
+    - ssh_apparmor_curl_profile.stat.exists
+    - ssh_apparmor_enabled.stat.exists
+
 # %H is not a real sshd_config token for AuthorizedKeysCommand (the
 # documented set is %f %h %k %t %U %u - all about the connecting user;
 # %h there means home directory, not hostname, unlike client-side
@@ -375,7 +420,7 @@
 - name: Configure sshd AuthorizedKeysCommand
   ansible.builtin.copy:
     dest: /etc/ssh/sshd_config.d/10-authorizedkeyscommand.conf
-    content: "AuthorizedKeysCommand /usr/local/bin/ssh-authorized-keys-lookup https://keys.markridgwell.com/keys/{{ ansible_nodename }} %u\n"
+    content: "AuthorizedKeysCommand /usr/local/bin/ssh-authorized-keys-lookup {{ ssh_key_server_base_url }}/{{ ansible_nodename }} %u\n"
     owner: root
     group: root
     mode: "0600"
@@ -757,3 +802,51 @@
   ansible.builtin.fail:
     msg: "sshd -t failed: {{ ssh_config_check.stdout }} {{ ssh_config_check.stderr }} {{ ssh_config_check.msg | default('') }}"
   when: ssh_config_check.rc != 0
+
+# A lookup that cannot refresh its cache still lets in whoever is cached, so it
+# fails quietly until a host with no cache locks everyone out (#333). Run it
+# the way sshd does, as sshkeys against this host's key server URL, and fail
+# the run unless the cache file was rewritten. The script exits 0 when it
+# serves the cache during an outage, so the rc alone does not prove a refresh.
+- name: Check ssh key lookup cache before the lookup check
+  ansible.builtin.stat:
+    path: "/var/cache/ssh-authorized-keys/{{ ssh_key_lookup_check_user }}"
+  register: ssh_key_lookup_cache_before
+  when: not ansible_check_mode
+
+- name: Run the ssh key lookup as sshkeys
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - sshkeys
+      - --
+      - /usr/local/bin/ssh-authorized-keys-lookup
+      - "{{ ssh_key_server_base_url }}/{{ ansible_nodename }}"
+      - "{{ ssh_key_lookup_check_user }}"
+  register: ssh_key_lookup_check
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Check ssh key lookup cache after the lookup check
+  ansible.builtin.stat:
+    path: "/var/cache/ssh-authorized-keys/{{ ssh_key_lookup_check_user }}"
+  register: ssh_key_lookup_cache_after
+  when: not ansible_check_mode
+
+- name: Fail when the ssh key lookup did not refresh its cache
+  ansible.builtin.fail:
+    msg: >-
+      ssh-authorized-keys-lookup for {{ ssh_key_lookup_check_user }} as sshkeys
+      did not refresh /var/cache/ssh-authorized-keys/{{ ssh_key_lookup_check_user }}
+      (rc {{ ssh_key_lookup_check.rc | default('none') }}, cache
+      {{ 'present' if ssh_key_lookup_cache_after.stat.exists else 'missing' }});
+      check the key server and the AppArmor curl profile (journalctl -k | grep DENIED).
+  when:
+    - not ansible_check_mode
+    - >-
+      ssh_key_lookup_check.rc != 0
+      or not ssh_key_lookup_cache_after.stat.exists
+      or (ssh_key_lookup_cache_before.stat.exists
+          and ssh_key_lookup_cache_after.stat.mtime <= ssh_key_lookup_cache_before.stat.mtime)
