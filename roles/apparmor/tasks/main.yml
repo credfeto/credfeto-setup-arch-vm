@@ -126,10 +126,22 @@
 # abstractions/authentication already transitions it with Px, and a rule
 # giving it a different exec mode conflicts with that and stops the profile
 # loading.
+#
+# OpenSSH 10 runs the PAM session in sshd-session, and sd-bus (used by
+# pam_systemd_home) names its client socket after the process, so it binds
+# @*/bus/sshd-session/system. Upstream only allows @*/bus/sshd/system, so the
+# bind is denied and every login logs "pam_systemd_home ... Failed to connect
+# to system bus: Permission denied". The system bus socket itself comes from
+# abstractions/dbus-strict through abstractions/libpam-systemd; the stream
+# connect to the (unconfined) bus broker and the home1 Manager calls that
+# pam_systemd_home makes once connected are allowed here.
 - name: Allow sshd AppArmor profile to run the ssh key lookup
   ansible.builtin.copy:
     content: |
       /usr/local/bin/ssh-authorized-keys-lookup Ux,
+      unix (bind) type=stream addr="@*/bus/sshd-session/system",
+      unix (connect, send, receive) type=stream peer=(label=unconfined),
+      dbus send bus=system path=/org/freedesktop/home1{,/**} interface=org.freedesktop.home1.Manager peer=(label=unconfined),
     dest: /etc/apparmor.d/local/usr.sbin.sshd
     owner: root
     group: root
