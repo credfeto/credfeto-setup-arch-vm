@@ -28,11 +28,15 @@
   report_active = false
 
 [[inputs.disk]]
-  ignore_fs = ["tmpfs", "devtmpfs", "devfs", "iso9660", "overlay", "aufs", "squashfs"]
+  ignore_fs = ["tmpfs", "devtmpfs", "devfs", "iso9660", "overlay", "aufs", "squashfs", "nsfs", "fuse.lxcfs"]
   # telegraf runs sandboxed (DynamicUser, so ProtectSystem=strict) and sees
   # every mount as "ro", except briefly after boot; the tag is meaningless and
   # flipping it starts new series that break trend-based alerts.
   tagexclude = ["mode"]
+  # Bind mounts keep the real fstype, so drop container-engine self-mounts by
+  # path. tagdrop must stay last in this block.
+  [inputs.disk.tagdrop]
+    path = ["*/containers/storage/overlay", "*/containers/storage/overlay/*", "*/docker/overlay2", "*/docker/overlay2/*", "/run/*", "/var/lib/kubelet/*"]
 
 [[inputs.diskio]]
 

@@ -94,6 +94,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - CI check that host_vars files are full .lan names listed in .github/host-vars-hosts.txt
 - host_vars for dhcp-01..06.servers.lan (copies) ahead of the DHCP servers' zone rename (#311)
 ### Fixed
+- Telegraf: drop container-engine overlay bind mounts and /run from disk metrics (#337)
 - SSH: AppArmor curl profile no longer blocks key lookup cache writes; run checks the lookup (#333)
 - Firewall: list firewalld zones/policies instead of --info probes that log errors each run (#324)
 - Declare podman as the container runtime for development.lan so the runtime check passes
@@ -125,7 +126,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Detect the physical network interface on VMs by name prefix (eth, enp, ens)
 - Restrict autoupdate sudoers to /usr/bin/pacman only instead of unrestricted root access
 - Fix the misnamed logingraceime sshd config file and clean up the old one
-- Correct RFC 1918 firewalld CIDR for 172.16.0.0 range from /20 to /12 and remove any legacy /20 rules
+- Correct RFC 1918 firewalld CIDR for 172.16.0.0 from /20 to /12 and remove legacy /20 rules
 - Restart Docker once when both daemon.json and the legacy drop-in change
 - Enable post-quantum key exchange (mlkem768x25519-sha256, sntrup761x25519-sha512) in sshd
 - Ensure sshd host keys are generated before SSH configuration on fresh installs
