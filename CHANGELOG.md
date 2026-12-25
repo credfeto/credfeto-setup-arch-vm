@@ -245,6 +245,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - br_netfilter and the bridge sysctl are only set up where a container runtime is used
 - resolved DNS server order rotated per host (hash of full node name) to spread DNS load (#315)
 - Audit: hosts can skip exec audit for automation accounts (dev: familiar); loads after next reboot
+- Give ansible-lint its own Ansible-scoped yamllint config so its fix mode works (#251)
 ### Deprecated
 ### Removed
 - users: stop adding markr's authorized keys from https://github.com/credfeto.keys
