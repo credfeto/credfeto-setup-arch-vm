@@ -12,7 +12,7 @@ set -e
 
 die()  { printf '\033[0;31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 ok()   { printf '\033[0;32m✓\033[0m %s\n' "$*"; }
-skip() { printf '\033[0;33m–\033[0m %s\n' "$*"; }
+skip() { printf '\033[0;33m-\033[0m %s\n' "$*"; }
 
 [ "$(id -u)" = "0" ] || die "This script must be run as root"
 
