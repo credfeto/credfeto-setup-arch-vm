@@ -32,3 +32,5 @@ jobs:
 
       - name: "Run ansible-lint"
         run: ansible-lint site.yml
+        env:
+          YAMLLINT_CONFIG_FILE: "${{github.workspace}}/.yamllint-ansible.yml"
