@@ -1,0 +1,26 @@
+---
+# yamllint configuration used by ansible-lint, which reads it through the
+# YAMLLINT_CONFIG_FILE environment variable (set in the ansible-lint CI steps).
+# This file is repository-specific and deliberately separate from the
+# template-synced .yamllint.yml, so the Ansible-required yamllint rules
+# survive template syncs.
+extends: default
+rules:
+  braces:
+    max-spaces-inside: 1
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: false
+  document-start:
+    present: true
+    level: error
+  indentation:
+    spaces: 2
+    indent-sequences: true
+  line-length:
+    max: 160
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true
+  truthy:
+    allowed-values: ["true", "false", "on"]
