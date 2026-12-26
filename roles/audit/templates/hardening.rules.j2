@@ -44,9 +44,10 @@
 -a always,exit -F arch=b32 -S init_module -S finit_module -k modules
 -a always,exit -F arch=b32 -S delete_module -k modules
 
-# Monitor mount operations
--a always,exit -F arch=b64 -S mount -S umount2 -k mounts
--a always,exit -F arch=b32 -S mount -S umount2 -k mounts
+# Monitor mount operations made from a login session (systemd's own sandbox
+# mounts for every unit start have auid unset and would flood the log)
+-a always,exit -F arch=b64 -S mount -S umount2 -F auid!=-1 -k mounts
+-a always,exit -F arch=b32 -S mount -S umount2 -F auid!=-1 -k mounts
 
 # Monitor time changes
 -a always,exit -F arch=b64 -S adjtimex -S settimeofday -S clock_settime -k time

@@ -94,6 +94,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - CI check that host_vars files are full .lan names listed in .github/host-vars-hosts.txt
 - host_vars for dhcp-01..06.servers.lan (copies) ahead of the DHCP servers' zone rename (#311)
 ### Fixed
+- Audit: the mounts rule skips systemd's own sandbox mounts (auid unset), which flooded the journal
 - AppArmor: sshd-session may bind its sd-bus socket, so pam_systemd_home works on login (#335)
 - Telegraf: drop container-engine overlay bind mounts and /run from disk metrics (#337)
 - SSH: AppArmor curl profile no longer blocks key lookup cache writes; run checks the lookup (#333)
