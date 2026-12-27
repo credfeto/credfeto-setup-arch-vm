@@ -3,3 +3,12 @@
 # no Docker (Mark, 5 Dec 2026). Podman also needs
 # kernel.unprivileged_userns_clone=1, which the podman role sets for this runtime.
 container_runtime: podman
+
+# The orchestrator runs its jobs as credfeto from a login session, so each execve had a
+# login UID and was audited (about 61,000 audit lines an hour into the
+# journal); keep humans audited (#342).
+audit_exec_exclude_accounts:
+  - credfeto
+
+# Room for more than a day of the orchestrator user's journal (#342).
+services_journald_system_max_use: 2G
