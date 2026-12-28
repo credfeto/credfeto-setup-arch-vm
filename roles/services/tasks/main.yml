@@ -397,8 +397,8 @@
     mode: "0755"
 
 - name: Install journald size limit drop-in
-  ansible.builtin.copy:
-    src: journald-size.conf
+  ansible.builtin.template:
+    src: journald-size.conf.j2
     dest: /etc/systemd/journald.conf.d/10-size.conf
     owner: root
     group: root
@@ -413,6 +413,24 @@
   vars:
     handler_retry_pending: [Restart journald]
   when: services_journald_size is changed  # noqa: no-handler - marker must precede the handler
+
+# The orchestrators had a hand-made 20-orchestrator-size.conf raising the cap
+# to 2G (#342); 10-size.conf now carries that size from host_vars, so the
+# temporary drop-in goes.
+- name: Remove the temporary orchestrator journald size drop-in
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d/20-orchestrator-size.conf
+    state: absent
+  register: services_journald_orchestrator_size
+  notify: Restart journald
+
+- name: Record Restart journald as pending for the drop-in removal
+  ansible.builtin.include_role:
+    name: handler_retry
+    tasks_from: pending
+  vars:
+    handler_retry_pending: [Restart journald]
+  when: services_journald_orchestrator_size is changed  # noqa: no-handler - marker must precede the handler
 
 # A VM cloned from another keeps the source's journal directory under the old
 # machine-id. journald only vacuums its own machine-id directory, so the copy

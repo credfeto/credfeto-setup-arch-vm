@@ -1,0 +1,5 @@
+---
+# Cap on the persistent journal (journald SystemMaxUse), rendered into
+# /etc/systemd/journald.conf.d/10-size.conf. Hosts that log more (the
+# orchestrators) raise it in their host_vars.
+services_journald_system_max_use: 500M
