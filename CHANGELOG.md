@@ -24,6 +24,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Runtime-none hosts: blacklist overlay/br_netfilter/veth, unprivileged userns off (#309)
 - Hosts without Docker drop its leftover firewalld policy and zone and docker-bridges nft tables
 ### Added
+- SSH: post-quantum (ML-DSA hybrid) and P-384 host keys, offered before Ed25519 and RSA (#345)
 - Central logging: journal_upload role forwards the journal to VictoriaLogs on monitoring (#234)
 - Docker: enable IPv6 on the default bridge and on new bridge networks
 - Git workflow instructions: never squash commits

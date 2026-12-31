@@ -89,6 +89,57 @@
   when: ssh_remove_legacy_sshd_systemd_security_drop_in is changed  # noqa: no-handler - marker must precede the handler
 
 # Host keys
+# Post-quantum and P-384 host keys, offered before Ed25519 and RSA (#345).
+# Only types the installed OpenSSH lists are configured, so sshd is never
+# pointed at a key type it cannot load; ssh_extra_host_keys is in defaults.
+- name: List the key types the installed OpenSSH supports
+  ansible.builtin.command:
+    argv: [ssh, -Q, key]
+  register: ssh_supported_key_types
+  changed_when: false
+  check_mode: false
+
+- name: Generate extra sshd host keys if missing
+  ansible.builtin.command:
+    argv: "{{ ['ssh-keygen', '-q'] + item.keygen_args + ['-N', '', '-f', '/etc/ssh/' ~ item.file] }}"
+    creates: "/etc/ssh/{{ item.file }}"
+  loop: "{{ ssh_extra_host_keys | selectattr('key_type', 'in', ssh_supported_key_types.stdout_lines) | list }}"
+  loop_control:
+    label: "{{ item.key_type }}"
+
+# sshd reads the drop-ins in name order and offers HostKeys in that order, so
+# the 07-09 prefixes put these ahead of 10-hostkey-ed25519 and 10-hostkey-rsa.
+- name: Configure sshd extra HostKeys
+  ansible.builtin.copy:
+    dest: "/etc/ssh/sshd_config.d/{{ item.conf }}"
+    content: "HostKey /etc/ssh/{{ item.file }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ ssh_extra_host_keys | selectattr('key_type', 'in', ssh_supported_key_types.stdout_lines) | list }}"
+  loop_control:
+    label: "{{ item.key_type }}"
+  register: ssh_hostkey_extra
+  notify: Reload sshd
+
+- name: Remove sshd HostKey drop-ins for key types OpenSSH does not support
+  ansible.builtin.file:
+    path: "/etc/ssh/sshd_config.d/{{ item.conf }}"
+    state: absent
+  loop: "{{ ssh_extra_host_keys | rejectattr('key_type', 'in', ssh_supported_key_types.stdout_lines) | list }}"
+  loop_control:
+    label: "{{ item.key_type }}"
+  register: ssh_hostkey_extra_removed
+  notify: Reload sshd
+
+- name: Record Reload sshd as pending
+  ansible.builtin.include_role:
+    name: handler_retry
+    tasks_from: pending
+  vars:
+    handler_retry_pending: [Reload sshd]
+  when: ssh_hostkey_extra is changed or ssh_hostkey_extra_removed is changed  # noqa: no-handler - marker must precede the handler
+
 - name: Configure sshd HostKey ed25519
   ansible.builtin.copy:
     dest: /etc/ssh/sshd_config.d/10-hostkey-ed25519.conf
